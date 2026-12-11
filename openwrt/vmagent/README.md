@@ -55,4 +55,5 @@ It runs in a ujail as the `vmagent` user, which owns `data_dir`, and gets 30
 seconds to flush its buffers when stopped. The jail holds only its scrape
 configuration, `data_dir`, the CA bundle, `/etc/hosts` and the resolver
 files: a file the scrape configuration refers to, such as a `ca_file`, needs
-a `jail_mount` entry.
+a `jail_mount` entry. Keep such files in `/etc/vmagent`: a sysupgrade keeps
+that directory with the settings (`/lib/upgrade/keep.d/vmagent`).

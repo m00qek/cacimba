@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=vmagent
 PKG_VERSION:=1.156.0
-PKG_RELEASE:=4
+PKG_RELEASE:=5
 
 # Upstream's own release build, one tarball per CPU: both aarch64 package
 # architectures run the arm64 one. The tarball holds every vmutils tool;
@@ -77,6 +77,10 @@ define Package/vmagent/install
 	$(INSTALL_CONF) ./files/vmagent.config $(1)/etc/config/vmagent
 	$(INSTALL_DIR) $(1)/etc/vmagent
 	$(INSTALL_DATA) ./files/scrape.yml $(1)/etc/vmagent/scrape.yml
+	# Files the scrape configuration refers to, such as a CA, go there on the
+	# router: keep them across a sysupgrade.
+	$(INSTALL_DIR) $(1)/lib/upgrade/keep.d
+	echo /etc/vmagent/ > $(1)/lib/upgrade/keep.d/vmagent
 endef
 
 $(eval $(call BuildPackage,vmagent))

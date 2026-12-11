@@ -13,6 +13,7 @@ grep -q '^vmagent:' /etc/passwd || fail "no vmagent user"
 grep -q '^vmagent:' /etc/group || fail "no vmagent group"
 [ "$(uci -q get vmagent.main.listen)" = 127.0.0.1:8429 ] || fail "no default UCI config"
 [ -f /etc/vmagent/scrape.yml ] || fail "no default scrape config"
+grep -qx /etc/vmagent/ /lib/upgrade/keep.d/vmagent || fail "/etc/vmagent is not kept across a sysupgrade"
 
 # The default scrape config must parse: -dryRun checks it and exits.
 /usr/bin/vmagent -dryRun -promscrape.config=/etc/vmagent/scrape.yml \
