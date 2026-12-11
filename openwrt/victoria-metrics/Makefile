@@ -1,17 +1,17 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=victoria-metrics
-PKG_VERSION:=1.156.0
-PKG_RELEASE:=3
+PKG_VERSION:=1.158.0
+PKG_RELEASE:=1
 
 # Upstream's own release build, one tarball per CPU: both aarch64 package
 # architectures run the arm64 one.
 ifeq ($(ARCH),aarch64)
   VM_ARCH:=arm64
-  PKG_HASH:=f777110b232bfdf435556c57d0896716e27000afafe969c4eb08852352dceb7d
+  PKG_HASH:=e3ae7b253a1b949e3e37c8eec70b97e7d767e9a09974a83b28e2ec72381729aa
 else ifeq ($(ARCH),x86_64)
   VM_ARCH:=amd64
-  PKG_HASH:=54409ea381db0316f0bf6f242c718bc498085eb1eb37520b73526e6d86891601
+  PKG_HASH:=e79ed8a7f4c83d5ec11f14e701120ed79d6724a8d613b82c3bcc1505edb0c311
 endif
 
 PKG_SOURCE:=victoria-metrics-linux-$(VM_ARCH)-v$(PKG_VERSION).tar.gz
