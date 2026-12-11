@@ -30,14 +30,22 @@ name: feed
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - '**/*.md'
-      - '.gitignore'
+    # Not Markdown, except README.md, whose packages table the plan
+    # checks; later patterns win.
+    paths:
+      - '**'
+      - '!**/*.md'
+      - 'README.md'
+      - '!.gitignore'
   pull_request:
     branches: [main]
-    paths-ignore:
-      - '**/*.md'
-      - '.gitignore'
+    # Not Markdown, except README.md, whose packages table the plan
+    # checks; later patterns win.
+    paths:
+      - '**'
+      - '!**/*.md'
+      - 'README.md'
+      - '!.gitignore'
   workflow_dispatch:
     inputs:
       packages:

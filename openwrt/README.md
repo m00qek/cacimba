@@ -49,7 +49,8 @@ builds in an OpenWrt rootfs container and runs the package's `test.sh`
 indexes them on the `gh-pages` branch
 ([`scripts/publish.sh`](../scripts/publish.sh)). `gh-pages` is a single
 commit, replaced on every publish, so old binaries do not pile up in its
-history. A change to Markdown files alone builds nothing.
+history. A change to Markdown files alone builds nothing; one to the top
+README.md still runs the plan, which checks its packages table.
 
 To build and test a package locally, with docker:
 
