@@ -168,7 +168,8 @@ check "rcver: #11 not closed" sh -c "! grep -q '^close 11' '$t/stub/calls'"
 check "behind: the unlabelled #12 with its marker is not adopted" sh -c "! grep -q ' 12 ' '$t/stub/calls'"
 check "failing: a failed create is reported" said "::error::failing: could not open its issue"
 check "failing: and the run goes on to the next package" said "plugins: follows ahead, not looked up"
-check "ahead: the follower step, then the commit step" grep -qF '5. Commit.' "$t/stub/body-14"
+check "ahead: says to update the README's version" grep -qF '3. In the packages table of `README.md`, set its version to `1.2.0-r1`.' "$t/stub/body-14"
+check "ahead: the follower step, then the commit step" grep -qF '6. Commit.' "$t/stub/body-14"
 check "no other change" calls 4
 
 echo "== second run, nothing new upstream"

@@ -130,16 +130,17 @@ body() {
 	printf '%s\n' "" "To package it:" "" \
 		"1. In \`openwrt/$b_p/Makefile\`, set \`PKG_VERSION:=$b_new\` and \`PKG_RELEASE:=1\`." \
 		"2. Replace every \`PKG_HASH\` with the SHA-256 upstream publishes for that download (checksums above)." \
-		"3. Build and test it:" \
+		"3. In the packages table of \`README.md\`, set its version to \`$b_new-r1\`." \
+		"4. Build and test it:" \
 		"   \`\`\`sh" \
 		"   sh scripts/build.sh $release openwrt/sdk:x86-64-$sdk x86_64 out $b_p" \
 		"   sh scripts/test.sh openwrt/rootfs:x86_64-$sdk out $b_p" \
 		"   \`\`\`"
 	jq -r --arg p "$b_p" '.packages | to_entries[] | select(.value.follows == $p) | .key' \
 		feed.json > "$tmp/followers"
-	i=4
+	i=5
 	while IFS= read -r f; do
-		echo "$i. \`$f\` follows \`$b_p\`: in \`openwrt/$f/Makefile\`, set each package to the version and hash $b_p $b_new uses, and raise its \`PKG_RELEASE\` (never back to 1). Build and test it the same way."
+		echo "$i. \`$f\` follows \`$b_p\`: in \`openwrt/$f/Makefile\`, set each package to the version and hash $b_p $b_new uses, and raise its \`PKG_RELEASE\` (never back to 1). Update its row in \`README.md\`, and build and test it the same way."
 		i=$((i + 1))
 	done < "$tmp/followers"
 	echo "$i. Commit. Once the push reaches main, this issue closes."
