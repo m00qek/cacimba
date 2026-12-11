@@ -9,6 +9,11 @@ device carries only the ones its dashboards use:
 apk add perses-plugin-prometheus perses-plugin-statchart
 ```
 
+Each depends on `perses`, so they install only where it does: `x86_64` and
+`aarch64_generic`. The feed's index of every other architecture lists them
+too, being architecture-independent, but `apk` refuses them there, naming
+`perses`.
+
 | Package | What |
 |---------|------|
 | `perses-plugin-prometheus` | Prometheus and VictoriaMetrics datasource and queries |

@@ -5,8 +5,21 @@
 #   test.sh IMAGE BUILD PACKAGE...
 #       In the rootfs image IMAGE, e.g. openwrt/rootfs:x86_64-25.12.6,
 #       install the apks under BUILD/<PACKAGE>/ (the OUT of build.sh) with
-#       their dependencies from OpenWrt's feeds, then run each package's
-#       openwrt/<PACKAGE>/test.sh, if it has one.
+#       their dependencies, then run each package's openwrt/<PACKAGE>/test.sh,
+#       if it has one.
+#
+#       Dependencies come from OpenWrt's feeds. A package that depends on
+#       another of this feed's packages, such as the perses-plugin-* on
+#       perses, also gets this feed as published, added as a router adds it,
+#       with the key in apk.pub, and the dependency from there. So that one
+#       must be published first, for the release and architecture tested: a
+#       new pair of such packages, or a new release or architecture, cannot
+#       be tested until it is (not solved here). And a change to both at
+#       once is tested against the dependency as published, not as built in
+#       the same run. A feed that cannot be read fails the test. The apks
+#       under test are installed from BUILD, whatever is published, and the
+#       test checks it. CACIMBA_FEED overrides the feed's URL
+#       (https://m00qek.github.io/cacimba).
 #
 #       The container is privileged, so a package's test can run its service
 #       in ujail as procd would.
@@ -24,6 +37,7 @@ image=$1 build=$2
 shift 2
 
 root=$(cd "$(dirname "$0")/.." && pwd)
+feed=${CACIMBA_FEED:-https://m00qek.github.io/cacimba}
 build=$(cd "$build" && pwd)
 
 for p in "$@"; do
@@ -33,11 +47,34 @@ for p in "$@"; do
 	tests=
 	[ -f "$root/openwrt/$p/test.sh" ] && tests="-v $root/openwrt/$p/test.sh:/test.sh:ro"
 	# shellcheck disable=SC2086  # $tests: one -v option, a path without spaces
-	docker run --rm --privileged -v "$build/$p":/pkgs:ro $tests "$image" sh -c '
+	docker run --rm --privileged -v "$build/$p":/pkgs:ro $tests \
+		-v "$root/apk.pub":/etc/apk/keys/cacimba.pem:ro -e FEED="$feed" \
+		-e OURS="$(for d in "$root"/openwrt/*/; do basename "$d"; done | tr '\n' ' ')" "$image" sh -c '
 		set -e
 		mkdir -p /var/lock /var/run
+		# This feed, as a router adds it, for a package that depends on one
+		# of its packages; apk update fails if it cannot read any of its
+		# repositories.
+		for f in /pkgs/*.apk; do
+			apk adbdump "$f" | sed -n "/^  depends:/,/^  [a-z]/s/^    - //p"
+		done > /tmp/depends
+		for d in $OURS; do
+			grep -qx "$d" /tmp/depends || continue
+			. /etc/openwrt_release
+			echo "$FEED/openwrt/${DISTRIB_RELEASE%.*}/$DISTRIB_ARCH/packages.adb" \
+				>> /etc/apk/repositories.d/customfeeds.list
+			echo "depends on $d: this feed added"
+			break
+		done
 		apk update >/dev/null
 		apk add --allow-untrusted /pkgs/*.apk
+		# The apks under test are what is installed, not a published one.
+		for f in /pkgs/*.apk; do
+			info=$(apk adbdump "$f")
+			nv=$(echo "$info" | sed -n "s/^  name: //p")-$(echo "$info" | sed -n "s/^  version: //p")
+			apk list -I 2>/dev/null | awk -v nv="$nv" "\$1 == nv { found = 1 } END { exit !found }" ||
+				{ echo "$f: $nv is not what is installed" >&2; exit 1; }
+		done
 		# Every package here runs a service: an upgrade must restart it, or
 		# the old version keeps running under the new one.
 		for f in /pkgs/*.apk; do

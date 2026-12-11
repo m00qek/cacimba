@@ -12,7 +12,7 @@ include $(TOPDIR)/rules.mk
 # published (scripts/bumped.sh refuses both).
 PKG_NAME:=perses-plugins
 PKG_VERSION:=0.55.1
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 
 PKG_LICENSE:=Apache-2.0
 PKG_MAINTAINER:=António Mora <m00qek@gmail.com>
@@ -49,6 +49,7 @@ define PersesPlugin
     SUBMENU:=Perses plugins
     TITLE:=Perses $(1) plugin: $(5)
     URL:=https://github.com/perses/plugins
+    DEPENDS:=+perses
     VERSION:=$(3)-r$(PKG_RELEASE)
     PKGARCH:=all
   endef
