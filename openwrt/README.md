@@ -63,6 +63,42 @@ sh scripts/build.sh 25.12 openwrt/sdk:x86-64-25.12.6 x86_64 out vmagent
 sh scripts/test.sh openwrt/rootfs:x86_64-25.12.6 out vmagent
 ```
 
+A local build is optional: a pull request makes CI build and test the
+package for every architecture, and nothing is published until it is merged.
+
+### When a local build fails
+
+The containers download OpenWrt's feeds and packages, so they need to reach
+`git.openwrt.org`, `downloads.openwrt.org` and GitHub.
+
+- **A `::warning::` that a download step failed, then success.** Nothing to
+  do. A container asks the network's DNS servers directly, without the
+  retries and fallback servers the machine's own resolver adds, so where
+  those servers drop queries, as some providers' do, its lookups fail now
+  and then. Docker also gives a container the DNS servers the machine
+  has when it starts, so a Wi-Fi reconnect that brings new ones breaks a
+  container already running. The scripts retry that step in a fresh
+  container, up to 3 times. They retry updating the
+  feeds (build.sh) and `apk update` / `apk add` (test.sh); the download of
+  the package's own release, inside `make`, is not retried, since `make`
+  failing is usually a real build error: if that download fails, run the
+  command again.
+- **`updating the feeds failed 3 times`, or `apk update` / `apk add failed 3
+  times`.** Check the machine is online, and run the command again. If it
+  fails the same way again, it is likely the package, not the network: `apk
+  add` also fails for a dependency no feed provides, or a package that does
+  not install, and `apk update` for a feed with no index for that release or
+  architecture. The error above the warnings names it.
+- **`Failed to send request: Operation not permitted`**, from `apk`. Despite
+  the wording, usually a DNS lookup that failed, often because the network's
+  DNS servers are unreliable. In order:
+  1. Run the command again; the scripts already retry each step 3 times.
+  2. Open the pull request and let CI build and test it.
+  3. On this machine, give Docker a reliable resolver for its containers, in
+     `/etc/docker/daemon.json`: `{"dns": ["9.9.9.9", "1.1.1.1"]}`, then
+     `sudo systemctl restart docker`. That applies to every container on the
+     machine, and replaces the network's own DNS servers for them.
+
 ## Noticing upstream releases
 
 [`.github/workflows/upstream.yml`](../.github/workflows/upstream.yml) runs

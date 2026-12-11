@@ -21,6 +21,15 @@
 #       A build that produces none, or not all, of a package's packages, as
 #       tmp/.packageinfo lists them, or a file of another release, fails.
 #
+#       If updating the feeds fails, the download step, the build is run
+#       again in a fresh container, up to 3 times in all. A container asks
+#       the network's DNS servers directly, without the retries and fallback
+#       the host's own resolver (systemd-resolved) adds, so servers that drop
+#       queries fail its lookups; and Docker gives it the servers the host
+#       has when it starts, so after the network changes (a Wi-Fi reconnect
+#       with a new lease) only a fresh container has the new ones. Any other
+#       failure is not retried.
+#
 # POSIX sh on the runner, plus docker.
 
 set -eu
@@ -59,6 +68,7 @@ for p in "$@"; do
 done
 
 chmod 777 "$work/bin" "$work/out"
+sdk() {
 # shellcheck disable=SC2086  # $mounts: -v options, paths without spaces
 docker run --rm $mounts \
 	-v "$work/bin":/builder/bin -v "$work/out":/out -v "$work/releases":/releases:ro \
@@ -66,7 +76,8 @@ docker run --rm $mounts \
 		set -e
 		sed -i -E "/^src-git/s/[;^][^;^]*\$/;openwrt-'"$release"'/" feeds.conf.default
 		cat feeds.conf.default
-		./scripts/feeds update -a
+		# Exit 75: the download step failed, which build.sh retries.
+		./scripts/feeds update -a || exit 75
 		./scripts/feeds install -a
 		make defconfig
 		make '"$targets"' NO_DEPS=1 CHECK_KEY=0 V=s
@@ -91,6 +102,19 @@ docker run --rm $mounts \
 		# What it wrote, not the mount points, which are the runner'"'"'s.
 		find /out /builder/bin -mindepth 1 -exec chmod a+rwX {} +
 	'
+}
+
+n=1
+while :; do
+	rc=0
+	sdk || rc=$?
+	[ "$rc" -eq 75 ] || break
+	[ "$n" -lt 3 ] || fail "updating the feeds failed 3 times; see the troubleshooting in openwrt/README.md"
+	echo "::warning::build.sh: updating the feeds failed (attempt $n of 3); retrying in a fresh container" >&2
+	sleep $((n * n * 5 - n * 5 + 5))
+	n=$((n + 1))
+done
+[ "$rc" -eq 0 ] || exit "$rc"
 
 # Every file must carry the release the build was asked for:
 # <name>-<version>-r<N>.apk.

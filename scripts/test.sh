@@ -24,6 +24,16 @@
 #       The container is privileged, so a package's test can run its service
 #       in ujail as procd would.
 #
+#       If apk update or apk add fails, a download step, the package's run
+#       starts again in a fresh container, up to 3 times in all, for the
+#       reasons build.sh gives: a container's DNS lookups go straight to the
+#       network's servers, with none of the host resolver's retries, and a
+#       container keeps the servers it started with. Either may also fail for
+#       the package, not the network (a dependency no feed provides, a
+#       package that does not install, a feed with no index for the release
+#       or architecture), which then fails 3 times. A failing check or
+#       package test is not retried.
+#
 #       The packages are unsigned here (build.sh output), so they are
 #       installed with --allow-untrusted; the feed signs them on publish.
 #
@@ -46,6 +56,7 @@ for p in "$@"; do
 	echo "== $p"
 	tests=
 	[ -f "$root/openwrt/$p/test.sh" ] && tests="-v $root/openwrt/$p/test.sh:/test.sh:ro"
+	run() {
 	# shellcheck disable=SC2086  # $tests: one -v option, a path without spaces
 	docker run --rm --privileged -v "$build/$p":/pkgs:ro $tests \
 		-v "$root/apk.pub":/etc/apk/keys/cacimba.pem:ro -e FEED="$feed" \
@@ -66,8 +77,9 @@ for p in "$@"; do
 			echo "depends on $d: this feed added"
 			break
 		done
-		apk update >/dev/null
-		apk add --allow-untrusted /pkgs/*.apk
+		# Exit 75 and 76: a download step failed, which test.sh retries.
+		apk update >/dev/null || exit 75
+		apk add --allow-untrusted /pkgs/*.apk || exit 76
 		# The apks under test are what is installed, not a published one.
 		for f in /pkgs/*.apk; do
 			info=$(apk adbdump "$f")
@@ -96,4 +108,20 @@ for p in "$@"; do
 		done
 		if [ -f /test.sh ]; then sh /test.sh; else echo "no test.sh: installed only"; fi
 	'
+	}
+	n=1
+	while :; do
+		rc=0
+		run || rc=$?
+		case $rc in
+			75) step="apk update" ;;
+			76) step="apk add" ;;
+			*) break ;;
+		esac
+		[ "$n" -lt 3 ] || { echo "::error::test.sh: $p: $step failed 3 times; see the troubleshooting in openwrt/README.md" >&2; exit 1; }
+		echo "::warning::test.sh: $p: $step failed (attempt $n of 3); retrying in a fresh container" >&2
+		sleep $((n * n * 5 - n * 5 + 5))
+		n=$((n + 1))
+	done
+	[ "$rc" -eq 0 ] || exit "$rc"
 done

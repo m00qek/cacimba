@@ -131,7 +131,7 @@ body() {
 		"1. In \`openwrt/$b_p/Makefile\`, set \`PKG_VERSION:=$b_new\` and \`PKG_RELEASE:=1\`." \
 		"2. Replace every \`PKG_HASH\` with the SHA-256 upstream publishes for that download (checksums above)." \
 		"3. In the packages table of \`README.md\`, set its version to \`$b_new-r1\`." \
-		"4. Build and test it:" \
+		"4. Build and test it locally, if you like: a pull request makes CI build and test it for every architecture." \
 		"   \`\`\`sh" \
 		"   sh scripts/build.sh $release openwrt/sdk:x86-64-$sdk x86_64 out $b_p" \
 		"   sh scripts/test.sh openwrt/rootfs:x86_64-$sdk out $b_p" \
