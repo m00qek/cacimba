@@ -94,6 +94,21 @@ jobs:
                    $p[.value.follows].build != "prebuilt" or $p[.value.follows].follows != null) | .key' feed.json)
           [ -z "$bad" ] || { echo "::error file=feed.json::follows no other prebuilt package, or one that follows another: $bad"; exit 1; }
 
+          # README.md's packages table repeats each package's version: it
+          # must match the Makefile. A package that follows another shows
+          # that package's versions, not its own, and is left out.
+          for p in $all; do
+            [ -z "$(jq -r --arg p "$p" '.packages[$p].follows // empty' feed.json)" ] || continue
+            mk=openwrt/$p/Makefile
+            want=$(sed -n 's/^PKG_VERSION:=//p' "$mk")-r$(sed -n 's/^PKG_RELEASE:=//p' "$mk")
+            rows=$(grep -F "](openwrt/$p) |" README.md || true)
+            [ "$(printf '%s\n' "$rows" | grep -c .)" = 1 ] ||
+              { echo "::error file=README.md::$p: not one row in the packages table"; exit 1; }
+            got=$(printf '%s\n' "$rows" | awk -F'|' '{ v = $(NF - 1); gsub(/[ \t\r]/, "", v); print v }')
+            [ "$got" = "$want" ] ||
+              { echo "::error file=README.md::$p: the packages table says $got, its Makefile $want"; exit 1; }
+          done
+
           # Changes to these rebuild everything.
           shared='^(feed\.json|\.github/workflows/feed\.yml|scripts/[^/]+\.sh)$'
           case "$EVENT" in
