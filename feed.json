@@ -46,11 +46,13 @@
         },
         {
           "sdk": "aarch64_generic",
-          "pkg": "aarch64_generic"
+          "pkg": "aarch64_generic",
+          "test-on": "ubuntu-24.04-arm"
         },
         {
           "sdk": "aarch64_cortex-a53",
-          "pkg": "aarch64_cortex-a53"
+          "pkg": "aarch64_cortex-a53",
+          "tested-as": "aarch64_generic"
         },
         {
           "sdk": "mips_24kc",

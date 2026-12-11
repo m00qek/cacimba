@@ -12,11 +12,23 @@ name: feed
 #                        uses: the upstream workflow's issue for <pkg> says
 #                        to bump it too
 #
+# An architecture in a release's "arches" may say where its builds are
+# tested:
+#
+#   "test-on": "<runner>"       on a runner of that CPU, e.g. ubuntu-24.04-arm,
+#                               in openwrt/rootfs:<pkg>-<sdk>
+#   "tested-as": "<pkg>"        as that architecture, which has "test-on":
+#                               for one without a rootfs image of its own; the
+#                               test job checks the two builds hold the same
+#                               files (scripts/same.sh)
+#
 # Nothing is compiled: a package's Makefile names the upstream download and
-# its hash, and the SDK fetches it, checks it and packages it. The x86_64 and
-# noarch builds are installed in an OpenWrt rootfs container and run their
-# package's test.sh; a failed test stops that build's upload, and any failed
-# build stops the publish.
+# its hash, and the SDK, on x86, fetches it, checks it and packages it. The
+# x86_64 and noarch builds are installed in an OpenWrt rootfs container and
+# run their package's test.sh in their build job, where a failed test stops
+# that build's upload; the builds of an architecture with "test-on" are
+# tested the same way in a test job on that runner. Any failed build or test
+# stops the publish.
 #
 # A push or pull request builds the packages whose directory it changes, or
 # every package if it changes feed.json, this workflow or a script. A manual
@@ -65,6 +77,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       builds: ${{ steps.plan.outputs.builds }}
+      tests: ${{ steps.plan.outputs.tests }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
         with:
@@ -100,6 +113,17 @@ jobs:
           bad=$(jq -r '.releases | to_entries[] | .key as $r | .value["index-arches"] as $i |
             .value.arches[].pkg | select(IN($i[]) | not) | "\($r)/\(.)"' feed.json)
           [ -z "$bad" ] || { echo "::error file=feed.json::built but not in index-arches: $bad"; exit 1; }
+          bad=$(jq -r '.releases | to_entries[] | .key as $r | .value.arches as $as | $as[] |
+            select((has("test-on") and ((.["test-on"] | type) != "string" or .["test-on"] == "" or .pkg == "x86_64" or has("tested-as"))) or
+                   (has("tested-as") and (.["tested-as"] as $t | [$as[] | select(.pkg == $t and has("test-on"))] | length == 0))) |
+            "\($r)/\(.pkg)"' feed.json)
+          [ -z "$bad" ] || { echo "::error file=feed.json::bad test-on or tested-as (tested-as must name an arch with test-on): $bad"; exit 1; }
+          # A package built for an architecture tested as another is built
+          # for that one too, or its build there would go untested.
+          bad=$(jq -r '([.releases[].arches[] | select(has("tested-as")) | {(.pkg): .["tested-as"]}] | add // {}) as $as |
+            .packages | to_entries[] | .key as $p | (.value.arches // [])[] as $a |
+            select($as[$a] != null and (IN($as[$a]; (.value.arches // [])[]) | not)) | "\($p) (\($a), not \($as[$a]))"' feed.json)
+          [ -z "$bad" ] || { echo "::error file=feed.json::built for an arch tested as another, but not for that one: $bad"; exit 1; }
           bad=$(jq -r '.packages as $p | $p | to_entries[] | select(.value.follows != null) |
             select((.value.follows | type) != "string" or .value.follows == .key or
                    $p[.value.follows].build != "prebuilt" or $p[.value.follows].follows != null) | .key' feed.json)
@@ -199,6 +223,22 @@ jobs:
           jq . "$RUNNER_TEMP/builds.json"
           echo "builds=$(jq -c . "$RUNNER_TEMP/builds.json")" >> "$GITHUB_OUTPUT"
 
+          # One test job per build of an architecture with "test-on", on that
+          # runner; with it, the builds tested as it, to compare. The
+          # artifacts to fetch: its own and theirs, as one pattern.
+          jq -c --slurpfile b "$RUNNER_TEMP/builds.json" '. as $m | [
+            $b[0][] | . as $build | $m.releases[$build.release] as $r |
+            ($r.arches[] | select(.pkg == $build.arch and has("test-on"))) as $a |
+            ([$r.arches[] | select(.["tested-as"] == $a.pkg) | .pkg]) as $same |
+            {release: $build.release, arch: $build.arch, runner: $a["test-on"],
+             rootfs: "openwrt/rootfs:\($a.pkg)-\($r.sdk)", packages: $build.packages,
+             same: ($same | join(" ")),
+             artifacts: (if $same == [] then "build-\($build.release)-\($a.pkg)"
+                         else "build-\($build.release)-{\([$a.pkg] + $same | join(","))}" end)}
+          ]' feed.json > "$RUNNER_TEMP/tests.json"
+          jq . "$RUNNER_TEMP/tests.json"
+          echo "tests=$(jq -c . "$RUNNER_TEMP/tests.json")" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build ${{ matrix.release }} ${{ matrix.arch }}
     needs: plan
@@ -216,7 +256,8 @@ jobs:
       - name: Build ${{ matrix.packages }}
         run: sh scripts/build.sh "${{ matrix.release }}" "${{ matrix.image }}" "${{ matrix.arch }}" "out/build-${{ matrix.release }}-${{ matrix.arch }}" ${{ matrix.packages }}
 
-      # Only where the runner can run the binaries: x86_64, and noarch.
+      # Only where the runner can run the binaries: x86_64, and noarch. The
+      # others with "test-on" are tested by the test job.
       - name: Test ${{ matrix.packages }}
         if: matrix.rootfs != ''
         run: sh scripts/test.sh "${{ matrix.rootfs }}" "out/build-${{ matrix.release }}-${{ matrix.arch }}" ${{ matrix.packages }}
@@ -228,12 +269,63 @@ jobs:
           name: build-${{ matrix.release }}-${{ matrix.arch }}
           path: out/
 
+  test:
+    name: Test ${{ matrix.release }} ${{ matrix.arch }}
+    needs: [plan, build]
+    # Skipped, not failed, when there is nothing to test: a matrix may not
+    # be empty.
+    if: needs.plan.outputs.tests != '[]' && needs.build.result == 'success'
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.tests) }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
+        with:
+          persist-credentials: false
+
+      # build-<release>-<arch>/<package>/ of its own build, and of the builds
+      # tested as it.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          path: out
+          pattern: ${{ matrix.artifacts }}
+          merge-multiple: true
+
+      - name: Test ${{ matrix.packages }}
+        run: sh scripts/test.sh "${{ matrix.rootfs }}" "out/build-${{ matrix.release }}-${{ matrix.arch }}" ${{ matrix.packages }}
+
+      - name: The builds tested as ${{ matrix.arch }} hold the same files
+        if: matrix.same != ''
+        env:
+          RELEASE: ${{ matrix.release }}
+          ARCH: ${{ matrix.arch }}
+          ROOTFS: ${{ matrix.rootfs }}
+          SAME: ${{ matrix.same }}
+        run: |
+          set -eu
+          for s in $SAME; do
+            if [ ! -d "out/build-$RELEASE-$s" ]; then
+              echo "$s: not built in this run, not compared"
+              continue
+            fi
+            echo "== $s"
+            sh scripts/same.sh "$ROOTFS" "out/build-$RELEASE-$ARCH" "out/build-$RELEASE-$s"
+          done
+
   publish:
     name: Publish to feed
-    needs: [plan, build]
-    # Every build must have passed: a package is published for all of its
-    # architectures or none.
-    if: needs.build.result == 'success' && github.ref == 'refs/heads/main'
+    needs: [plan, build, test]
+    # Every build and test must have passed: a package is published for all
+    # of its architectures or none. The test job is skipped when no build
+    # has an architecture with "test-on"; without a status function the
+    # condition would get an implicit success(), which a skipped need fails.
+    if: >-
+      !cancelled() &&
+      needs.build.result == 'success' &&
+      (needs.test.result == 'success' || needs.test.result == 'skipped') &&
+      github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write

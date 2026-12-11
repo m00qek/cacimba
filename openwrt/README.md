@@ -43,10 +43,14 @@ and each package with how it is built:
 
 [`.github/workflows/feed.yml`](../.github/workflows/feed.yml) builds every
 changed package in the OpenWrt SDK
-([`scripts/build.sh`](../scripts/build.sh)), installs the x86_64 and noarch
-builds in an OpenWrt rootfs container and runs the package's `test.sh`
-([`scripts/test.sh`](../scripts/test.sh)), and, on `main`, signs, files and
-indexes them on the `gh-pages` branch
+([`scripts/build.sh`](../scripts/build.sh)), installs the x86_64, noarch and
+aarch64_generic builds in an OpenWrt rootfs container and runs the
+package's `test.sh` ([`scripts/test.sh`](../scripts/test.sh)), the
+aarch64_generic ones on an arm64 runner (an architecture's `"test-on"` in
+`feed.json`). aarch64_cortex-a53, which has no rootfs image, is tested as
+aarch64_generic (`"tested-as"`): the test job checks the two builds install
+the same files ([`scripts/same.sh`](../scripts/same.sh)). On `main`, it
+signs, files and indexes them on the `gh-pages` branch
 ([`scripts/publish.sh`](../scripts/publish.sh)). `gh-pages` is a single
 commit, replaced on every publish, so old binaries do not pile up in its
 history. A change to Markdown files alone builds nothing; one to the top
