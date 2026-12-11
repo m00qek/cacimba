@@ -8,6 +8,9 @@ name: feed
 #                        downloading the upstream build for that CPU
 #   "build": "noarch"    nothing architecture-specific: built once per
 #                        release
+#   "follows": "<pkg>"   its versions are the ones <pkg>, a prebuilt package,
+#                        uses: the upstream workflow's issue for <pkg> says
+#                        to bump it too
 #
 # Nothing is compiled: a package's Makefile names the upstream download and
 # its hash, and the SDK fetches it, checks it and packages it. The x86_64 and
@@ -86,6 +89,10 @@ jobs:
           bad=$(jq -r '.releases | to_entries[] | .key as $r | .value["index-arches"] as $i |
             .value.arches[].pkg | select(IN($i[]) | not) | "\($r)/\(.)"' feed.json)
           [ -z "$bad" ] || { echo "::error file=feed.json::built but not in index-arches: $bad"; exit 1; }
+          bad=$(jq -r '.packages as $p | $p | to_entries[] | select(.value.follows != null) |
+            select((.value.follows | type) != "string" or .value.follows == .key or
+                   $p[.value.follows].build != "prebuilt" or $p[.value.follows].follows != null) | .key' feed.json)
+          [ -z "$bad" ] || { echo "::error file=feed.json::follows no other prebuilt package, or one that follows another: $bad"; exit 1; }
 
           # Changes to these rebuild everything.
           shared='^(feed\.json|\.github/workflows/feed\.yml|scripts/[^/]+\.sh)$'

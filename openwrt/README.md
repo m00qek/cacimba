@@ -37,6 +37,9 @@ and each package with how it is built:
 - `"build": "prebuilt"`: an upstream binary, built for each of the package's
   `"arches"`. The Makefile picks the upstream download for the SDK's CPU.
 - `"build": "noarch"`: nothing architecture-specific, built once.
+- `"follows": "<package>"`: its versions are the ones that package, a
+  prebuilt one, uses (perses-plugins follows perses), so it is bumped with
+  it; see below.
 
 [`.github/workflows/feed.yml`](../.github/workflows/feed.yml) builds every
 changed package in the OpenWrt SDK
@@ -54,6 +57,32 @@ To build and test a package locally, with docker:
 sh scripts/build.sh 25.12 openwrt/sdk:x86-64-25.12.6 x86_64 out vmagent
 sh scripts/test.sh openwrt/rootfs:x86_64-25.12.6 out vmagent
 ```
+
+## Noticing upstream releases
+
+[`.github/workflows/upstream.yml`](../.github/workflows/upstream.yml) runs
+every Thursday at 19:00 (São Paulo), by hand from the Actions tab, and on a
+push to `main` that changes a package's Makefile. For each `prebuilt`
+package it reads the latest release of the GitHub repository its
+`PKG_SOURCE_URL` downloads from, and keeps one issue, labelled `upstream`,
+per package that upstream is ahead of: opened when a release appears,
+updated when another follows, closed once the package is bumped. The issue
+links the release notes, the changes and the checksums, and lists the steps
+of the bump. A package that `follows` another is bumped with it, as that
+package's issue says.
+
+The same check, run by hand, without changing any issue (it needs `gh`
+logged in, and `jq`):
+
+```sh
+sh scripts/upstream.sh --dry-run
+```
+
+A failed lookup, such as an upstream tag of an unexpected form, marks the
+run failed, and GitHub emails the owner. GitHub also disables a scheduled
+workflow after 60 days without activity in the repository, such as a
+commit, emailing a warning first: to start it again, enable it in the
+Actions tab.
 
 ## Adding a package
 

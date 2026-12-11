@@ -1,0 +1,49 @@
+name: upstream
+
+# Keeps one issue, labelled `upstream`, per package whose upstream has a
+# newer release than the feed packages: scripts/upstream.sh does the work.
+# Weekly, by hand, and on a push that changes a package's Makefile, so a
+# bump closes its issue at once. It only reads the repository and writes
+# issues: no secret, and never the feed's signing key.
+
+on:
+  schedule:
+    - cron: '0 22 * * 4'  # Thursdays 19:00 America/Sao_Paulo (UTC-3)
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'openwrt/*/Makefile'
+      - 'feed.json'
+      - 'scripts/upstream.sh'
+      - 'scripts/upstream-test.sh'
+      - '.github/workflows/upstream.yml'
+
+permissions:
+  contents: read
+  issues: write
+
+# Two runs at once could both open an issue for the same package.
+concurrency:
+  group: upstream
+  cancel-in-progress: false
+
+jobs:
+  upstream:
+    name: Upstream releases
+    runs-on: ubuntu-latest
+    steps:
+      # The whole history: a closed issue names the commit of the bump.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Test the decisions, offline
+        run: sh scripts/upstream-test.sh
+
+      - name: Open, update or close the issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: sh scripts/upstream.sh

@@ -101,7 +101,8 @@
       "keep": 2
     },
     "perses-plugins": {
-      "build": "noarch"
+      "build": "noarch",
+      "follows": "perses"
     }
   }
 }
