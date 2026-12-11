@@ -67,10 +67,18 @@ tools that manage UCI manage it too.
    that restarts the service on upgrade.
 2. `openwrt/<name>/files/`: its procd init script (validated options, its
    own user, a ujail) and its UCI defaults, listed in `conffiles`.
-3. `openwrt/<name>/test.sh`: what can be checked without procd.
-4. `openwrt/<name>/README.md`: what it is, its options with their defaults,
+3. What a sysupgrade keeps. A shipped default a user edits, such as the UCI
+   file, is in `conffiles`, which also stops an upgrade overwriting the
+   edits. A directory for the user's own files, such as secrets or a CA, is
+   kept by a line naming it in `/lib/upgrade/keep.d/<name>`, installed by
+   the package: `conffiles` keeps only the files it lists.
+   `scripts/test.sh` refuses a package with an `/etc/<dir>` that no keep.d
+   line it ships names, as `/etc/<dir>/` or `/etc/`; OpenWrt's shared
+   `config`, `init.d`, `uci-defaults` and `hotplug.d` are left out.
+4. `openwrt/<name>/test.sh`: what can be checked without procd.
+5. `openwrt/<name>/README.md`: what it is, its options with their defaults,
    where it keeps its data, and what its jail sees.
-5. An entry in `feed.json`, and a row in the
+6. An entry in `feed.json`, and a row in the
    [packages table](../README.md#packages).
 
 The publish signs with the repository secret `APK_FEED_SIGNING_KEY`, the

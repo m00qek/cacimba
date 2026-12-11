@@ -43,6 +43,19 @@ for p in "$@"; do
 		for f in /pkgs/*.apk; do
 			apk adbdump "$f" | grep -q "init.d/.* restart" ||
 				{ echo "$f: its upgrade does not restart the service" >&2; exit 1; }
+			# A directory of its own in /etc is for the user'"'"'s files: a
+			# sysupgrade must keep it, through a keep.d line the package
+			# ships naming it or a parent (conffiles keeps only the files
+			# it lists). OpenWrt'"'"'s shared directories are left out.
+			dump=$(apk adbdump "$f")
+			keep=$(echo "$dump" |
+				sed -n "/^  - name: lib\/upgrade\/keep.d\$/,/^  - name: /s/^      - name: //p" |
+				while read -r k; do cat "/lib/upgrade/keep.d/$k"; done)
+			for d in $(echo "$dump" | sed -n "s/^  - name: etc\/\([^/]*\)\$/\1/p" |
+				grep -vxE "config|init\.d|uci-defaults|hotplug\.d"); do
+				echo "$keep" | grep -qxF -e /etc -e /etc/ -e "/etc/$d" -e "/etc/$d/" ||
+					{ echo "$f: /etc/$d is not kept across a sysupgrade (no keep.d line names it)" >&2; exit 1; }
+			done
 		done
 		if [ -f /test.sh ]; then sh /test.sh; else echo "no test.sh: installed only"; fi
 	'
