@@ -1,17 +1,17 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=victoria-logs
-PKG_VERSION:=1.54.0
-PKG_RELEASE:=3
+PKG_VERSION:=1.56.0
+PKG_RELEASE:=1
 
 # Upstream's own release build, one tarball per CPU: both aarch64 package
 # architectures run the arm64 one.
 ifeq ($(ARCH),aarch64)
   VM_ARCH:=arm64
-  PKG_HASH:=f6c4eb5bc4e2ec5a70c75f670f038122eed907b7e635b66497e80d38956561fa
+  PKG_HASH:=1d710c5b883408179bc849cfa9e34438de7655ed5e9760b1171aa050f7c8eb3e
 else ifeq ($(ARCH),x86_64)
   VM_ARCH:=amd64
-  PKG_HASH:=739e78c82294520b6079bc8a6ae32a1f9fb95a543092929a53a2fe9ab7383016
+  PKG_HASH:=6b6dd5d6a19ea0402d1919a5326061b17203612b6d393574c4458920d179a69f
 endif
 
 PKG_SOURCE:=victoria-logs-linux-$(VM_ARCH)-v$(PKG_VERSION).tar.gz
