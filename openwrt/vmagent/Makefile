@@ -1,18 +1,18 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=vmagent
-PKG_VERSION:=1.156.0
-PKG_RELEASE:=5
+PKG_VERSION:=1.158.0
+PKG_RELEASE:=1
 
 # Upstream's own release build, one tarball per CPU: both aarch64 package
 # architectures run the arm64 one. The tarball holds every vmutils tool;
 # only vmagent is packaged.
 ifeq ($(ARCH),aarch64)
   VM_ARCH:=arm64
-  PKG_HASH:=1a8e4ed55df2a59d5cd03056213f50d293d4fab029e38dd960597362d92cf176
+  PKG_HASH:=f7f397cc13a1e7da64acf979ee78efd446d87ecc9a3988451317c3481c590b72
 else ifeq ($(ARCH),x86_64)
   VM_ARCH:=amd64
-  PKG_HASH:=d71f7f00e07782531000620ec6c2a9d7ec83324f364dd1f36095ab378b5fb43b
+  PKG_HASH:=1da7a2f0011b1ef80dce5b5fd58e5b1d9f864088802785ba63b7d92f950b5334
 endif
 
 PKG_SOURCE:=vmutils-linux-$(VM_ARCH)-v$(PKG_VERSION).tar.gz
