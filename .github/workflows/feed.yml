@@ -99,8 +99,12 @@ jobs:
               base=${BASE:-$BEFORE}
               if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
                 echo "No base commit to compare with: building everything"
+                echo "::warning::no base commit: version bumps not checked (scripts/bumped.sh)"
                 selected=$all
               else
+                # A changed package must change its version, or the publish
+                # keeps its old file and the change goes nowhere.
+                sh scripts/bumped.sh "$base" "$GITHUB_SHA"
                 changed=$(git diff --name-only "$base" "$GITHUB_SHA" | grep -v '\.md$' || true)
                 if printf '%s\n' "$changed" | grep -qE "$shared"; then
                   selected=$all

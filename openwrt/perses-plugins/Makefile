@@ -5,6 +5,11 @@ include $(TOPDIR)/rules.mk
 # unpacks to ~11MB. Upstream releases each
 # plugin on its own (github.com/perses/plugins, tag <id>/v<version>); these
 # are the versions Perses PKG_VERSION bundles.
+# PKG_VERSION is the Perses release, and is in no plugin's version: each is
+# <its upstream version>-r$(PKG_RELEASE). So a change to what the plugins
+# install, a plugin's version included, raises PKG_RELEASE, and it is never
+# set back to 1, which would give an unchanged plugin a version already
+# published (scripts/bumped.sh refuses both).
 PKG_NAME:=perses-plugins
 PKG_VERSION:=0.55.1
 PKG_RELEASE:=1
