@@ -11,6 +11,7 @@ fail() { echo "tinyauth test: $*" >&2; exit 1; }
 /etc/init.d/tinyauth enabled || fail "the service is not enabled on install"
 grep -q '^tinyauth:' /etc/passwd || fail "no tinyauth user"
 [ -d /etc/tinyauth ] || fail "no /etc/tinyauth for secret files"
+grep -qx /etc/tinyauth/ /lib/upgrade/keep.d/tinyauth || fail "/etc/tinyauth is not kept across a sysupgrade"
 [ "$(uci -q get tinyauth.main.address)" = 127.0.0.1 ] || fail "default config does not listen on loopback"
 
 # start: run the init script's start_service, printing what it asks of procd.
@@ -86,6 +87,7 @@ envs=$(echo "$out" | sed -n 's/^append env //p'
 names=
 while IFS= read -r e; do
 	[ -n "$e" ] || continue
+	# shellcheck disable=SC2163  # $e is NAME=value: it exports that assignment
 	export "$e"
 	names="$names ${e%%=*}"
 done <<EOF

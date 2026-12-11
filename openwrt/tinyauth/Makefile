@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=tinyauth
 PKG_VERSION:=5.2.0
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 
 # Upstream's own release build: a bare binary per CPU, named without its
 # version, so it is saved under a name that has one. Both aarch64 package
@@ -76,6 +76,10 @@ define Package/tinyauth/install
 	$(INSTALL_DIR) $(1)/etc/config
 	$(INSTALL_CONF) ./files/tinyauth.config $(1)/etc/config/tinyauth
 	$(INSTALL_DIR) $(1)/etc/tinyauth
+	# Its secret files are put there on the router, not shipped: keep them
+	# across a sysupgrade.
+	$(INSTALL_DIR) $(1)/lib/upgrade/keep.d
+	echo /etc/tinyauth/ > $(1)/lib/upgrade/keep.d/tinyauth
 endef
 
 $(eval $(call BuildPackage,tinyauth))

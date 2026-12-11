@@ -49,4 +49,5 @@ must not change.
 Its jail sees `/etc/tinyauth` read-only: keep secrets there as files and
 point the `*FILE` settings at them (`..._CLIENTSECRETFILE`,
 `TINYAUTH_AUTH_USERSFILE`, ...). It runs as the `tinyauth` user, so make them
-readable to it: `chgrp tinyauth secret && chmod 640 secret`.
+readable to it: `chgrp tinyauth secret && chmod 640 secret`. A sysupgrade
+keeps `/etc/tinyauth` with the settings (`/lib/upgrade/keep.d/tinyauth`).
