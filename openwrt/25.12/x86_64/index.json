@@ -1,0 +1,24 @@
+{
+  "version": 2,
+  "architecture": "x86_64",
+  "packages": {
+    "perses": "0.55.1-r2",
+    "perses-plugin-barchart": "0.14.1-r2",
+    "perses-plugin-gaugechart": "0.14.1-r2",
+    "perses-plugin-heatmapchart": "0.6.1-r2",
+    "perses-plugin-histogramchart": "0.13.1-r2",
+    "perses-plugin-logexplorer": "0.2.1-r2",
+    "perses-plugin-logstable": "0.4.1-r2",
+    "perses-plugin-piechart": "0.15.1-r2",
+    "perses-plugin-prometheus": "0.59.1-r2",
+    "perses-plugin-statchart": "0.15.1-r2",
+    "perses-plugin-statushistorychart": "0.14.1-r2",
+    "perses-plugin-table": "0.14.1-r2",
+    "perses-plugin-timeseriestable": "0.13.1-r2",
+    "perses-plugin-victorialogs": "0.5.1-r2",
+    "tinyauth": "5.2.0-r2",
+    "victoria-logs": "1.56.0-r1",
+    "victoria-metrics": "1.158.0-r1",
+    "vmagent": "1.158.0-r1"
+  }
+}
